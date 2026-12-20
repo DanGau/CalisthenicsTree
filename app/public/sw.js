@@ -1,5 +1,3 @@
-// Offline support: the app shell and its assets are cached on install; pages try the network first,
-// everything else (hashed assets, fonts) is served from cache and refreshed in the background.
 const CACHE = 'tree-v1'
 
 self.addEventListener('install', (e) => {

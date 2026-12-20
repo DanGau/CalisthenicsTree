@@ -1,8 +1,3 @@
-// Offline: CMU mocap clip → solid Move. See docs/figure.md (Mocap).
-//   npm run mocap -- sheet <clip> [from] [to] [step] [--yaw d] [--tilt d]      contact sheet + stats, to find frame ranges
-//   npm run mocap -- video <landmarks.json> <from> <to> <id> [--ground low|foot|hand] [--jump f] [--vis v] [--cutoff hz] [--beta b] [--step n] [--flat k] --title t --author a --license l --url u, plus build's flags
-//   npm run mocap -- gltf <file.glb> [anim] [from] [to] [id] [--fps n] --title t --author a --license l --url u, plus build's flags; no anim lists them, no id gives a contact sheet
-//   npm run mocap -- build <clip> <from> <to> <id> [--mode cycle|bounce] [--pin hip|foot] [--yaw d] [--view d] [--tilt d] [--mirror] [--tol d] [--tail s] [--seam s|off] [--match n] [--plant auto|joints] [--on joint:box[:w]] [--grip bar|rings|bars:y]
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,7 +27,6 @@ for (let i = 0; i < argv.length; i++) {
 }
 const num = (k: string, d: number) => (flags[k] === undefined ? d : +flags[k])
 
-/** The clip's BVH (`85_08`), downloaded once from the cgspeed conversion mirror. */
 async function load(clip: string): Promise<Bvh> {
   const [s, t] = clip.split('_')
   const file = resolve(CACHE, `${clip}.bvh`)
@@ -49,7 +43,6 @@ async function load(clip: string): Promise<Bvh> {
 const deg = (a: number[], b: number[]) => (Math.acos(Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b))))) * 180) / Math.PI
 const sub = (a: number[], b: number[]) => a.map((v, i) => v - b[i])
 
-/** Contact sheet of the raw skeleton every `step` frames, plus per-frame numbers that flag power moves. */
 async function sheet(clip: string) {
   const b = await load(clip)
   const { skel } = skeleton(b, { yaw: num('yaw', 0) })
@@ -62,7 +55,6 @@ async function sheet(clip: string) {
     const s = skel[f]
     const { svg } = stick(s, cam, [s.hip[0], 0, s.hip[2]])
     cells.push(`<div class="cell"><b>${f}</b><svg viewBox="-110 -215 220 245">${svg}<line x1="-110" x2="110" y1="0" y2="0" stroke="#444"/></svg></div>`)
-    // Pelvis heading rate (a flare or windmill spins it continuously), straddle, and what is near the floor.
     const l = sub(s.nH, s.fH)
     const yaw = (Math.atan2(l[2], l[0]) * 180) / Math.PI
     const rate = prevYaw === undefined ? 0 : ((((yaw - prevYaw + 540) % 360) - 180) * 120) / step
@@ -81,7 +73,6 @@ const camel = (id: string) => id.replace(/_(\w)/g, (_, c: string) => c.toUpperCa
 
 type Source = { skel: Skel[]; low: number[]; chest: number; dt: number; frames: number[]; o: Opts; label: (i: number) => string; credit: string; title: string }
 
-/** Retarget frames from..to of a CMU clip. */
 async function make(clip: string) {
   const b = await load(clip)
   const [from, to] = [+pos[2], +pos[3]]
@@ -94,7 +85,6 @@ async function make(clip: string) {
     credit: `// From the CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu): subject ${+s}, trial ${+t}, frames ${from}-${to} at 120 fps.` })
 }
 
-/** Video landmarks JSON (tools/video/landmarks.py) frames from..to. Credit flags: --title --author --license --url. */
 async function video(json: string) {
   const L = loadLandmarks(json)
   const [from, to] = [+pos[2], +pos[3]]
@@ -116,7 +106,6 @@ const dist = (a: number[], b: number[]) => Math.hypot(...sub(a, b))
 const mid3 = (a: number[], b: number[]) => a.map((v, i) => (v + b[i]) / 2)
 const medianOf = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]
 
-/** A skinned glTF/GLB animation (game asset) sampled at --fps, frames from..to. Credit flags as for video. */
 async function gltf(file: string) {
   const g = loadGlb(file)
   if (!pos[2]) return console.log(names(g).join('\n'))
@@ -145,20 +134,16 @@ async function gltf(file: string) {
     credit: `// From game animation "${name}" in "${flags.title ?? file}" by ${flags.author ?? '?'}, ${flags.license ?? '?'}, ${flags.url ?? '?'}, frames ${from}-${to} sampled at ${num('fps', 30)} fps.` })
 }
 
-/** Reduce a source to keys, write src/content/mocap/<id>.ts and a filmstrip. */
 async function emit(id: string, src: Source) {
   const { skel, low, chest, dt, frames, o } = src
   let S = retarget(skel, low, chest, frames, dt, o)
   const mode = (flags.mode ?? 'cycle') as Move['mode']
-  // Cycles: cut where the pose best matches the start (--match n samples back from the end), then ease into the start (--seam s | off).
   const cycle = mode === 'cycle' && flags.seam !== 'off'
   if (cycle && flags.match) {
     const back = S.slice(-1 - num('match', 0)).map((x) => poseGap(x.v, S[0].v))
     S = S.slice(0, Math.max(2, S.length - back.length + back.indexOf(Math.min(...back))))
   }
   const base: Parameters<typeof build>[0] = { mode, x: o.pin === 'hip' ? undefined : o.pin, view: flags.view ? +flags.view : undefined, tilt: flags.tilt ? +flags.tilt : undefined }
-  // Hanging or supported on a prop (--grip bar:-210, rings:-210, bars:-130): the near hand is pinned on it, the body hangs from there.
-  // `auto` height: the hand's median height above the lowest foot, so the feet can also plant on the floor (rows).
   if (flags.grip) {
     const [t, h] = flags.grip.split(':')
     const y = h === 'auto' ? -Math.round(medianOf(frames.map((f) => Math.max(skel[f].nA[1], skel[f].fA[1], skel[f].nT[1], skel[f].fT[1]) - skel[f].nW[1]))) : +h
@@ -166,21 +151,17 @@ async function emit(id: string, src: Source) {
     for (const s of S) s.v[12] = s.v[13] = 0
   }
   const tail = num('tail', 4 * dt)
-  // Contacts (cycles): --plant auto, or joints foot,farFoot,hand,farHand; --plant-height and --plant-speed tune detection.
   const total = S[S.length - 1].t + (cycle ? S[1].t : tail)
   const want = flags.plant && flags.plant !== 'auto' ? flags.plant.split(',') : undefined
-  // A limb on a prop (--on farFoot:box[:w]): planted at its own lowest height; the box is placed under it.
   const on = flags.on?.split(':')
   const raised = on ? [on[0]] : []
   let plants = flags.plant && mode === 'cycle'
     ? contacts(skel, frames.slice(0, S.length), dt, total, { height: num('plant-height', 7), speed: num('plant-speed', 45), raised }).filter((p) => !want || want.includes(p.joint))
     : []
-  // Down means on the floor: no lift while planted (data floors drift).
   for (const s of S) if (plants.some((p) => !raised.includes(p.joint) && (p.from > p.to ? s.t >= p.from || s.t <= p.to : s.t >= p.from && s.t <= p.to))) s.v[12] = 0
   if (cycle) S = seam(S, num('seam', 0.15))
   const r = reduce(base, S, num('tol', 6), tail)
   if (cycle) {
-    // The appended start is the wrap, not a key.
     base.travel = Math.round(r.keys[r.keys.length - 1][13] - r.keys[0][13]) || undefined
     for (const a of [r.keys, r.dur, r.hold]) a.pop()
   }
@@ -211,7 +192,6 @@ ${r.keys.map((k, i) => `  [${[...k, r.dur[i], r.hold[i]].join(', ')}],`).join('\
 ]${plants.length ? `, [\n${plants.map((p) => `  { joint: '${p.joint}', from: ${p.from}, to: ${p.to} },`).join('\n')}\n]` : ''})
 `
   writeFileSync(resolve(APP, 'src/content/mocap', `${id}.ts`), src_)
-  // Filmstrip: raw skeleton, per-frame fit, keyed move, at the same instants.
   const N = num('cols', 12)
   const pick = Array.from({ length: N }, (_, i) => S[Math.round((i * (S.length - 1)) / (N - 1))])
   const raw = pick.map((p) => stick(skel[p.frame], base, [skel[p.frame].hip[0], 0, skel[p.frame].hip[2]], src.label(p.frame)))

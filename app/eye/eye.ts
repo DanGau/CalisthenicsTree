@@ -1,5 +1,3 @@
-// The model's eyes: opens the app at phone size and screenshots it.
-// Usage: npm run -s eye -- <hash> <name> [selector-to-click ...]. Prints the screenshot path.
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

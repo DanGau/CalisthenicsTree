@@ -1,10 +1,3 @@
-"""Video -> per-frame MediaPipe Pose world landmarks as JSON. See docs/figure.md (Mocap).
-
-Setup (in app/):  python -m venv .venv-video && .venv-video/Scripts/python -m pip install mediapipe opencv-python
-Run:              .venv-video/Scripts/python tools/video/landmarks.py <video> [out.json] [--every n]
-Video, model and output live in .video-cache/ (git-ignored). The heavy model is downloaded there once.
-Output: {fps, w, h, frames: [{f, t, w: [[x,y,z,vis]*33] | null}]}; world metres, hip-centred, y down.
-"""
 import json
 import sys
 import urllib.request

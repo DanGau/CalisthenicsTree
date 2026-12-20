@@ -4,19 +4,13 @@ import { at, com, LEN, loopMs, place, SEGMENTS, type Body, type Move, type Pt } 
 export const STEP = 20
 
 const ENDS = ['hand', 'farHand', 'foot', 'farFoot', 'toe', 'farToe', 'heel', 'farHeel'] as const
-/** How far above a surface each joint still touches it: soles touch; ankles, knees and hands sit a shin's or a wheel's thickness up; the trunk a body's thickness. */
 const REACH: [keyof Body, number][] = [
   ['toe', 4], ['farToe', 4], ['heel', 4], ['farHeel', 4], ['hand', 14], ['farHand', 14], ['foot', 14], ['farFoot', 14],
   ['knee', 14], ['farKnee', 14], ['elbow', 8], ['farElbow', 8], ['hip', 15], ['waist', 15], ['shoulder', 15], ['head', 4],
 ]
 
-/**
- * `bear`: a floor, box top or grip that takes weight from above or below; `side`: a wall, pole or box face, which
- * can also push sideways (flags, wall holds), so balance over the base no longer applies.
- */
 export type Touch = { p: Pt; kind: 'bear' | 'side'; k: string }
 
-/** Joints touching the floor or a prop.  */
 export function contacts(m: Move, b: Body): Touch[] {
   const out: Touch[] = []
   if ((m.y ?? 'floor') !== 'floor') out.push({ p: b[m.y as keyof Body], kind: 'bear', k: m.y as string })
@@ -42,7 +36,6 @@ export function contacts(m: Move, b: Body): Touch[] {
 
 export type Sample = { t: number; b: Body; c: Required<Pt>; touch: Touch[]; turn: number }
 
-/** `loops` loops sampled every `step` ms, seen side-on without camera turn or tilt. */
 export function samples(m: Move, loops = 1, step = STEP): Sample[] {
   const out: Sample[] = []
   const flat = { ...m, view: 0, tilt: 0 }
@@ -54,7 +47,6 @@ export function samples(m: Move, loops = 1, step = STEP): Sample[] {
   return out
 }
 
-/** Airborne runs (no contact), each at least `min` ms, that start in the first of two sampled loops. */
 export function flights(m: Move, s: Sample[], min = 100): Sample[][] {
   const total = loopMs(m)
   const runs: Sample[][] = []
@@ -66,15 +58,12 @@ export function flights(m: Move, s: Sample[], min = 100): Sample[][] {
       cur = []
     }
   }
-  // A run touching the first sample may continue from before it; it reappears whole in the second loop.
   return runs.filter((r) => r[0].t > 0 && r[0].t < total && r.at(-1)!.t - r[0].t + STEP >= min)
 }
 
 const MOVING = ['hip', 'shoulder', 'head', 'hand', 'farHand', 'foot', 'farFoot', 'knee', 'farKnee'] as const
-/** Largest joint speed (units per ms) between neighbouring samples. */
 export const speed = (a: Sample, b: Sample) => Math.max(...MOVING.map((k) => Math.hypot(b.b[k].x - a.b[k].x, b.b[k].y - a.b[k].y, (b.b[k].z ?? 0) - (a.b[k].z ?? 0)))) / (b.t - a.t)
 
-/** Least-squares quadratic a + b·t + c·t². */
 export function quad(ts: number[], ys: number[]): [number, number, number] {
   const t0 = ts[0]
   const S = [0, 0, 0, 0, 0], R = [0, 0, 0]
@@ -89,7 +78,6 @@ export function quad(ts: number[], ys: number[]): [number, number, number] {
   return [0, 1, 2].map((c) => det(A.map((row, r) => row.map((v, k) => (k === c ? R[r] : v)))) / d) as [number, number, number]
 }
 
-/** Sagittal angular momentum about the centre of mass (per unit body mass), each segment a rod. */
 export function spin(a: Sample, b: Sample): number {
   const dt = b.t - a.t
   let L = 0

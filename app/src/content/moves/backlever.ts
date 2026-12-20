@@ -2,23 +2,19 @@ import { place, type Move, type Pose } from '../../core/figure'
 import { solve, straddleHold } from './frontlever'
 import { hold } from './pull'
 
-// Rings side view. Back lever: face down, torso 90, legs -90, arms just behind vertical.
 const rings = { t: 'rings', x: 0, y: -210 } as const
 const hangOn = (keys: Pose[], ms = 1200): Move => ({ keys, x: 'hand', y: 'hand', at: [0, -210], props: [rings], ms, balance: true })
 
 const hang: Pose = [180, 180, 180, 180, 180, 0, 0, 0, 0]
 const tuckHang: Pose = [180, 180, 180, 180, 180, 150, 0, 150, 0]
-// Rolling backwards the torso turns past 270; angles keep increasing so the roll animates.
 const invTuck: Pose = [360, 180, 180, 180, 180, 330, 180, 330, 180]
 const invStraight: Pose = [360, 180, 180, 180, 180, 180, 180, 180, 180]
 const german: Pose = [535, 180, 180, 180, 180, 345, 345, 345, 345]
 
 const bl = (thighN: number, shinN: number, thighF = thighN, shinF = shinN): Pose => [90, 190, 190, 190, 190, thighN, shinN, thighF, shinF, 90, 90, -2]
-// Hips a touch low on entry, then level.
 const low = (p: Pose, d = 8): Pose => [p[0] + d, p[1], p[2], p[3], p[4], p[5] + d, p[6] + d, p[7] + d, p[8] + d, p[9]! + d, p[10]! + d, d < 0 ? -4 : 0]
 const blHold = (p: Pose): Move => ({ ...hangOn([], 1000), ...hold(low(p), p, low(p, -2)) })
 
-// Reverse plank: arms straight down, body one line solved so hands and heels both touch; chest lifts and head drops back.
 const rpLine = (t: number): Pose => [t, 0, 0, 0, 0, t + 180, t + 180, t + 180, t + 180]
 const rpT = solve(-140, -95, (t) => place({ keys: [] }, rpLine(t)).heel.y - place({ keys: [] }, rpLine(t)).hand.y)
 const rp = (open: number): Pose => { const p = rpLine(rpT); p[9] = rpT - open; p[10] = rpT - open * 2; return p }

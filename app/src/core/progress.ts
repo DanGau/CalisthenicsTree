@@ -1,6 +1,5 @@
 import type { Skill, Status } from './types'
 
-/** `done[skill]` holds the indexes of finished challenges. `days` are local day numbers trained. */
 export type Progress = { done: Record<string, number[]>; focus: string[]; days: number[]; answers: Record<string, string[]> }
 
 export const empty = (): Progress => ({ done: {}, focus: [], days: [], answers: {} })
@@ -17,7 +16,6 @@ export function status(p: Progress, s: Skill, byId: Map<string, Skill>): Status 
 
 const withDay = (p: Progress, day: number) => (p.days.includes(day) ? p.days : [...p.days, day].sort((a, b) => a - b))
 
-/** Ticks or unticks one challenge; ticking counts the day as trained. */
 export function toggle(p: Progress, s: Skill, i: number, day: number): Progress {
   const cur = p.done[s.id] ?? []
   const on = !cur.includes(i)
@@ -25,7 +23,6 @@ export function toggle(p: Progress, s: Skill, i: number, day: number): Progress 
   return { ...p, done: { ...p.done, [s.id]: next }, days: on ? withDay(p, day) : p.days }
 }
 
-/** Every skill `id` needs, itself included. */
 export function ancestry(id: string, byId: Map<string, Skill>): string[] {
   const seen = new Set<string>()
   const walk = (x: string) => {
@@ -37,7 +34,6 @@ export function ancestry(id: string, byId: Map<string, Skill>): string[] {
   return [...seen]
 }
 
-/** Masters `ids` and their prerequisites. */
 export function grant(p: Progress, ids: string[], byId: Map<string, Skill>): Progress {
   const done = { ...p.done }
   for (const id of ids.flatMap((i) => ancestry(i, byId))) done[id] = byId.get(id)!.challenges.map((_, i) => i)
@@ -50,7 +46,6 @@ export function unmaster(p: Progress, id: string): Progress {
   return { ...p, done }
 }
 
-/** Consecutive trained days ending today or yesterday. */
 export function streak(p: Progress, day: number): number {
   const set = new Set(p.days)
   let d = set.has(day) ? day : day - 1
@@ -59,7 +54,6 @@ export function streak(p: Progress, day: number): number {
   return n
 }
 
-/** Open or in-progress skills, best per branch: in-progress first, then nearest the centre. */
 function candidates(skills: Skill[], p: Progress, byId: Map<string, Skill>): Skill[] {
   const rank = (s: Skill) => (status(p, s, byId) === 'active' ? 0 : 100) + s.tier * 2 - fraction(p, s)
   const best = new Map<string, Skill>()
@@ -72,7 +66,6 @@ function candidates(skills: Skill[], p: Progress, byId: Map<string, Skill>): Ski
   return [...best.values()]
 }
 
-/** Shuffles with a seeded generator, so a day keeps the same order. */
 function shuffle<T>(xs: T[], seed: number): T[] {
   const out = [...xs]
   let a = seed * 2654435761
@@ -84,14 +77,9 @@ function shuffle<T>(xs: T[], seed: number): T[] {
   return out
 }
 
-/** `challenge` indexes the skill's challenges; -1 is easy practice before the first. */
 export type Step = { role: 'builder' | 'work' | 'test'; skill: Skill; challenge: number }
 export type Block = { skill: Skill; steps: Step[] }
 
-/**
- * One area's session, aimed at `s`'s next challenge: the hardest prerequisite's mastery test as a builder,
- * work sets at the level already reached (challenge -1: none yet, so easy practice), then one try at the next level.
- */
 export function block(s: Skill, p: Progress, byId: Map<string, Skill>): Block {
   const done = p.done[s.id] ?? []
   const next = s.challenges.findIndex((_, i) => !done.includes(i))
@@ -103,10 +91,6 @@ export function block(s: Skill, p: Progress, byId: Map<string, Skill>): Block {
   return { skill: s, steps }
 }
 
-/**
- * Today's workout: `n` areas picked at random for the day, focus branches first, each a small block.
- * Asking for more extends the same order.
- */
 export function workout(skills: Skill[], p: Progress, byId: Map<string, Skill>, day: number, n = 3): Block[] {
   const all = shuffle(candidates(skills, p, byId), day)
   const focus = all.filter((s) => p.focus.includes(s.branch))

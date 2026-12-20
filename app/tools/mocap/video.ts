@@ -1,21 +1,17 @@
-// MediaPipe Pose world landmarks (tools/video/landmarks.py) → the BVH-named joints `world` fits.
 import { readFileSync } from 'node:fs'
 import type { V } from './bvh'
 import { world, type Opts, type Skel } from './fit'
 
 export type Landmarks = { video: string; fps: number; frames: { f: number; t: number; w: number[][] | null; i: number[][] | null }[] }
 
-/** BVH joint name → MediaPipe landmark(s), averaged. Spine is placed between hip and shoulder centres. */
 const MAP: Record<string, number[]> = {
   LeftArm: [11], LeftForeArm: [13], LeftHand: [15], LeftUpLeg: [23], LeftLeg: [25], LeftFoot: [27], LeftToeBase: [31],
   RightArm: [12], RightForeArm: [14], RightHand: [16], RightUpLeg: [24], RightLeg: [26], RightFoot: [28], RightToeBase: [32],
   Head: [7, 8], HeadEnd: [7, 8],
 }
 
-/** Ground: `low` puts each frame's lowest point on the floor; `foot`/`hand` hold the feet/hands still (pushup, hang). */
 export type VideoOpts = Opts & { jump?: number; minVis?: number; maxGap?: number; cutoff?: number; beta?: number; ground?: 'low' | 'foot' | 'hand'; flat?: number }
 
-/** One-Euro filter run forward and backward, averaged, so there is no lag. */
 function oneEuro(x: number[], dt: number, cutoff: number, beta: number): number[] {
   const alpha = (fc: number) => 1 / (1 + 1 / (2 * Math.PI * fc * dt))
   const pass = (xs: number[]) => {
@@ -33,7 +29,6 @@ function oneEuro(x: number[], dt: number, cutoff: number, beta: number): number[
   return f.map((v, i) => (v + b[i]) / 2)
 }
 
-/** Fill invalid samples by linear interpolation; gaps longer than `maxGap` keep their raw values where present. */
 function fill(x: (number | null)[], ok: boolean[], maxGap: number): number[] {
   const out = x.map((v) => v ?? NaN)
   let i = 0
@@ -56,14 +51,8 @@ const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[xs.length >> 1]
 const dist = (a: V, b: V) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
 const avg = (ps: V[]): V => [0, 1, 2].map((k) => ps.reduce((s, p) => s + p[k], 0) / ps.length) as V
 
-/** Limb chains from the trunk out. */
 const CHAINS = ['Left', 'Right'].flatMap((s) => [[`${s}Arm`, `${s}ForeArm`, `${s}Hand`], [`${s}UpLeg`, `${s}Leg`, `${s}Foot`, `${s}ToeBase`]])
 
-/**
- * Side-on clips: camera depth (z) is the body's side-to-side axis and the noisiest. Scale each limb
- * segment's depth by `k` (0 flat in the sagittal plane, 1 as estimated), keeping its length, so only a
- * small out-of-plane swing survives. Shoulder and hip width stay.
- */
 function flatten(p: Record<string, V>, k: number) {
   for (const c of CHAINS) {
     let [prev, base] = [p[c[0]], p[c[0]]]
@@ -79,12 +68,10 @@ function flatten(p: Record<string, V>, k: number) {
 
 export const loadLandmarks = (path: string): Landmarks => JSON.parse(readFileSync(path, 'utf8'))
 
-/** Frames `from..to` (video frame numbers) as our skeleton, plus the per-sample time step. */
 export function videoSkeleton(L: Landmarks, from: number, to: number, o: VideoOpts = {}): { skel: Skel[]; low: number[]; chest: number; dt: number; raw: number } {
   const fr = L.frames.filter((x) => x.f >= from && x.f <= to)
   const dt = fr.length > 1 ? (fr[fr.length - 1].t - fr[0].t) / (fr.length - 1) : 1 / L.fps
   const [minVis, maxGap] = [o.minVis ?? 0.5, Math.round((o.maxGap ?? 0.5) / dt)]
-  // A pose whose image hip jumps more than `jump` (fraction of the frame) from the last kept one is another person: drop it.
   let last: number[] | undefined
   const kept = fr.map((x) => {
     if (!x.i) return false
@@ -93,7 +80,6 @@ export function videoSkeleton(L: Landmarks, from: number, to: number, o: VideoOp
     last = h
     return true
   })
-  // 33 landmarks × xyz series, MediaPipe (x right, y down, z away) turned to Y up: (x, -y, -z).
   const series = Array.from({ length: 33 }, (_, i) => [0, 1, 2].map((k) => {
     const sgn = k === 0 ? 1 : -1
     const ok = fr.map((x, n) => kept[n] && x.w![i][3] >= minVis)
@@ -109,7 +95,6 @@ export function videoSkeleton(L: Landmarks, from: number, to: number, o: VideoOp
     return p
   })
   if (o.flat !== undefined) for (const p of P) flatten(p, o.flat)
-  // Hip-centred per frame: re-anchor so the ground (or the held feet/hands) stays put.
   const anchor = (p: Record<string, V>): V | undefined => (o.ground === 'foot' ? avg([p.LeftFoot, p.RightFoot]) : o.ground === 'hand' ? avg([p.LeftHand, p.RightHand]) : undefined)
   const a0 = anchor(P[0])
   for (const p of P) {

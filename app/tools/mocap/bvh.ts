@@ -1,4 +1,3 @@
-// BVH parsing and forward kinematics. Y up, BVH units.
 export type V = [number, number, number]
 type Joint = { name: string; parent: number; offset: V; channels: string[] }
 export type Bvh = { joints: Joint[]; frames: number[][]; dt: number }
@@ -35,7 +34,7 @@ export function parse(text: string): Bvh {
   return { joints, frames, dt }
 }
 
-type M = number[] // 3x3 row-major
+type M = number[]
 const mul = (a: M, b: M): M => [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]))
 const apply = (m: M, v: V): V => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]]
 const rot = (axis: string, deg: number): M => {
@@ -46,7 +45,6 @@ const rot = (axis: string, deg: number): M => {
   return [c, -s, 0, s, c, 0, 0, 0, 1]
 }
 
-/** World position of every joint (end sites included) per frame, keyed by joint name. */
 export function positions(b: Bvh): Record<string, V>[] {
   return b.frames.map((row) => {
     let k = 0

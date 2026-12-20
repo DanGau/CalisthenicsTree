@@ -1,12 +1,8 @@
 import { STAGE, LEN, solid, type Beat, type Move, type Pose, type Stage } from '../../core/figure'
 import { ang, H } from './mobility'
 
-// Climbing hips. Every move is solid and built in world space: the hip is placed by `lift` (height) and
-// `shift` (forward) on a hip pin, and each planted hand or foot is solved to its world point [x, height, z].
-
 type V3 = [number, number, number]
 type Limb = 'hand' | 'farHand' | 'foot' | 'farFoot'
-/** Limb end (and optionally its elbow or knee) as world points; `pole` is the world direction the joint bends toward. */
 type Tgt = { end: V3; mid?: V3; pole?: V3 }
 export type Key = [Pose, Partial<Stage>]
 
@@ -25,7 +21,6 @@ const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k]
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const len = (a: V3) => Math.hypot(...a)
 
-/** Sagittal angle and swing out to side `s` of direction `d`, nearest the previous [angle, out]. */
 const aim = (d: V3, s: number, [pa, po]: [number, number]): [number, number] => {
   const o = Math.asin(Math.max(-1, Math.min(1, (s * d[2]) / len(d)))) * D
   const a = ang(d[0], d[1])
@@ -35,10 +30,6 @@ const aim = (d: V3, s: number, [pa, po]: [number, number]): [number, number] => 
   return cost(c1) <= cost(c2) ? c1 : c2
 }
 
-/**
- * Hip at world [x, height] (z 0), body turned `st.turn`; each limb in `to` reaches its world target.
- * Arms solve without `twist` or `roll`. `prev` keeps angles continuous between keys.
- */
 export function fig(p: Pose, hip: [number, number], to: Partial<Record<Limb, Tgt>>, st: Partial<Stage> = {}, prev?: Key): Key {
   const yaw = (st.turn ?? 0) / D
   const [c, s] = [Math.cos(yaw), Math.sin(yaw)]
@@ -77,14 +68,9 @@ export function fig(p: Pose, hip: [number, number], to: Partial<Record<Limb, Tgt
   return [out, so]
 }
 
-/** Keys of `f` at each parameter, each continuous with the one before. */
 export const chain = <T>(xs: T[], f: (x: T, prev?: Key) => Key) => xs.reduce<Key[]>((ks, x) => [...ks, f(x, ks.at(-1))], [])
 const move = (ks: Key[], tm: Beat[], ms = 1000): Pick<Move, 'keys' | 'beats' | 'ms' | 'mode'> =>
   ({ keys: ks.map(([p]) => p), beats: ks.map(([, st], i) => ({ ...st, ...tm[i] })), ms, mode: 'cycle' })
-/**
- * A stretch on the breath (as `breathe` in mobility.ts, with every key solved so contacts hold):
- * slide in through `path`, sink on the exhale, release to `rel` on the inhale, sink again, come out.
- */
 const breath = (path: Key[], rel: Key, ms = 900) => {
   const s = (sec: number) => (sec * 1000) / ms
   const n = path.length
@@ -93,7 +79,6 @@ const breath = (path: Key[], rel: Key, ms = 900) => {
   return move([...path, rel, path[n - 1], ...path.slice(1, -1).reverse()],
     [...into, { hold: s(0.5), dur: s(4.5) }, { hold: s(0.4), dur: s(4.5) }, { hold: s(0.6), dur: s(2.5) / (n - 1) }, ...out], ms)
 }
-/** Rep through `ks` (rest, ..., top) and back down: rise `up` s, hold the top `top` s breathing, lower `down` s. */
 const repHold = (ks: Key[], top: Key, up = 1, topS = 2, down = 1.8, ms = 1000) => {
   const s = (sec: number) => (sec * 1000) / ms
   const n = ks.length
@@ -101,10 +86,6 @@ const repHold = (ks: Key[], top: Key, up = 1, topS = 2, down = 1.8, ms = 1000) =
     { dur: s(topS) / 2 }, { hold: s(0.2), dur: s(down) / (n - 1) }, ...ks.slice(1, -1).map(() => ({ dur: s(down) / (n - 1) }))]
   return move([...ks, top, ks[n - 1], ...ks.slice(1, -1).reverse()], tm, ms)
 }
-/**
- * Keys solved every 20 ms (ms 1000) as `u` runs through each segment's target in `sec` s (minimum-jerk), starting
- * from the last target, so planted hands and feet hold exactly all loop.
- */
 export const sampled = (segs: { u: number; sec: number }[], f: (u: number, prev?: Key) => Key): Pick<Move, 'keys' | 'beats' | 'ms' | 'mode'> => {
   const us: number[] = []
   let a = segs.at(-1)!.u
@@ -122,7 +103,6 @@ const repK = (ks: Key[], top: (p: Key) => Key, ...a: number[]) => repHold(ks, to
 const sideOf = (s: number, v: V3): V3 => [v[0], v[1], s * v[2]]
 const pair = (s: number) => (s > 0 ? 'foot' : 'farFoot')
 
-// Butterfly: seated tall, soles together, hands holding the feet; the knees sink on each exhale.
 const bfly = (k: number, prev?: Key): Key => {
   const t = 174 - 10 * k
   const phi = (42 - 36 * k) / D
@@ -133,7 +113,6 @@ const bfly = (k: number, prev?: Key): Key => {
   }, {}, prev)
 }
 
-// Cross-legged on a cushion (hip 19 up): each foot under the opposite knee; tall, then a fold onto the hands.
 const crossKey = (k: number, prev?: Key): Key => {
   const t = 178 - 38 * k
   const hand = (z: number): Tgt => (k < 0.5 ? { end: [26, 22, z], pole: [0, -1, z] } : { end: [36, H.hand, z], pole: [0, -1, z] })
@@ -143,8 +122,6 @@ const crossKey = (k: number, prev?: Key): Key => {
   }, {}, prev)
 }
 
-// Frog: on all fours, knees wide (`k` each side of the midline), shins straight back, hips rocked to `hx`
-// (0 = knee line). The hip height follows from the thighs. `chest` low puts the chest toward the floor.
 const frogKey = (k: number, hx: number, t: number, hand: number, prev?: Key): Key => {
   const hh = H.knee + Math.sqrt(LEN.thigh ** 2 - (k - 10) ** 2 - hx ** 2)
   const legs = Object.fromEntries([1, -1].map((s) => [pair(s), { mid: [0, H.knee, s * k], end: [-LEN.shin, H.knee, s * k] } satisfies Tgt]))
@@ -152,7 +129,6 @@ const frogKey = (k: number, hx: number, t: number, hand: number, prev?: Key): Ke
   return fig([t, 0, 0, 0, 0, 0, 0, 0, 0, t - 4, t - 12], [hx, hh], { ...legs, ...arms }, {}, prev)
 }
 
-// Standing turnout: feet `fz` each side at x 0, toes out; knees pushed out over the toes; hip at [hx, hh].
 const turnout = (fz: number, hx: number, hh: number, t: number, c: number, arms: Partial<Record<Limb, Tgt>>, prev?: Key): Key =>
   fig([t, 0, 0, 0, 0, 0, 0, 0, 0, c, c], [hx, hh], {
     foot: { end: [0, H.ankle, fz], pole: [0.5, 0, 1] }, farFoot: { end: [0, H.ankle, -fz], pole: [0.5, 0, -1] }, ...arms,
@@ -163,12 +139,9 @@ const wallFrog = (hx: number, prev?: Key) =>
 const prayer = (s: number, hx: number, hh: number): Tgt => ({ end: [hx + 22, hh + 32, s * 3], pole: [0, -1, s] })
 const sumo = (hh: number, hx: number, prev?: Key) => turnout(36, hx, hh, 182, 180, { hand: prayer(1, hx, hh), farHand: prayer(-1, hx, hh) }, prev)
 
-// 90/90 (as pigeon_9090): seated, feet planted wide in front, both knees resting to the near side. A knee lifts
-// about its hip-foot line, foot down: the front (near) knee is external rotation, the back (far) knee internal.
 const NINETY_FOOT: V3 = [26, H.ankle, 30]
 const CHEST_ARMS = { armOut: 20, farArmOut: 20, foreOut: -60, farForeOut: -60 }
 const ninety = (near: number, far: number, prev?: Key): Key => {
-  // The lifting leg's foot rolls onto its edge, so its ankle rises a little.
   const roll = (a: number) => Math.max(0, a + 4) / 8
   const knee = (a: number): V3 => [0.2, Math.sin(a / D), Math.cos(a / D)]
   return fig([180, 30, 150, 30, 150, 0, 0, 0, 0, 180, 180], [0, 10.6], {
@@ -176,19 +149,16 @@ const ninety = (near: number, far: number, prev?: Key): Key => {
   }, CHEST_ARMS, prev)
 }
 
-// Active high step: hands on the hips, standing on the far leg; the near knee lifts, turned out a little.
 const highStep = (thigh: number, shin: number, out: number, t = 180): Key => {
   const p: Pose = [t, 0, 0, 0, 0, thigh, shin, 0, 0, t, t]
   return fig(p, [0, 81], { hand: { end: [6, 103, 22], pole: [-1, 0, 1] }, farHand: { end: [6, 103, -22], pole: [-1, 0, -1] }, farFoot: { end: [0, H.ankle, -10] } }, { legOut: out, shinOut: -out / 2 })
 }
 
-// Loaded high step onto a box (front edge at x 22, top 50): foot up, rock over, stand with the back foot passive.
 const BOX = { t: 'box', x: 22, w: 46, h: 50 } as const
 const ON_BOX: V3 = [40, BOX.h + H.ankle, 10]
 const stepKey = (hip: [number, number], t: number, near: V3, far: V3 | null, farLeg: [number, number], prev?: Key): Key =>
   fig([t, -10, 10, 10, 30, 0, 0, farLeg[0], farLeg[1], t, t], hip, { foot: { end: near }, ...(far ? { farFoot: { end: far } } : {}) }, {}, prev)
 
-// Active straddle: seated, legs straight 45° out, hands planted in front; both heels lift.
 const straddle = (heel: number, t: number, prev?: Key): Key => {
   const foot = (s: number): V3 => [52, heel, s * 63]
   return fig([t, 0, 0, 0, 0, 0, 0, 0, 0, t - 6, t - 10], [0, 11], {
@@ -197,8 +167,6 @@ const straddle = (heel: number, t: number, prev?: Key): Key => {
   }, {}, prev)
 }
 
-// Drop knee facing a wall: feet wide, the near knee turns in and down, the hips turn the near side to the wall,
-// the near hand reaches up it; the near heel lifts as the foot pivots on its ball. `s` 0 (square) to 1 (dropped).
 const DK_WALL = 42
 const dropKnee = (s: number, prev?: Key): Key => {
   const e = (1 - Math.cos(Math.PI * s)) / 2
@@ -211,8 +179,6 @@ const dropKnee = (s: number, prev?: Key): Key => {
   }, { turn: -50 * e }, prev)
 }
 
-// Heel hook curl: on the back, near heel on a bench, far leg straight up; the hamstring drags the hips up.
-// Shoulder blades stay planted at x -46, so the trunk pivots there.
 const BENCH = { t: 'box', x: 52, w: 40, h: 40 } as const
 const HEEL: V3 = [60, BENCH.h + H.ankle, 16]
 const heelKey = (u: number, prev?: Key): Key => {
@@ -225,8 +191,6 @@ const heelKey = (u: number, prev?: Key): Key => {
   }, { farLegOut: -4 }, prev)
 }
 
-// Toe hook: hanging straight-armed from a bar, near toe hooked under a lower bar in front; the toe pulls the
-// hips up toward it as the body leans back. Far leg hangs.
 const BAR = 220
 const HOOK: [number, number] = [68, 128]
 const toeKey = (u: number, prev?: Key): Key => {
@@ -239,8 +203,6 @@ const toeKey = (u: number, prev?: Key): Key => {
   }, {}, prev)
 }
 
-// Flagging facing a wall: weight onto the far foot, the near leg flags long out and behind, the far hand reaches
-// up and across; the near hand holds. `s` 0 (both feet down) to 1 (flagged), `w` a balance wobble.
 const flagKey = (s: number, w = 0, prev?: Key): Key => {
   const e = (1 - Math.cos(Math.PI * s)) / 2
   const t = 180 + 4 * w
@@ -267,8 +229,6 @@ const steps = chain([0, 1, 2, 3, 4], (i, prev) => [
   stepKey([40, 131], 180, ON_BOX, null, [-4, -12], prev),
 ][i])
 
-// Foot raise facing a wall at arm's length, hands on it: the near foot lifts and is placed as high on the wall as it
-// goes, hips square, standing leg straight. `u` 0 (down) to 1 (placed at shoulder height), above 1 a breath.
 const FR_WALL = 52
 const footRaise = (u: number, prev?: Key): Key => {
   const e = Math.min(u, 1)
@@ -282,8 +242,6 @@ const footRaise = (u: number, prev?: Key): Key => {
   }, {}, prev)
 }
 
-// Lateral foot reach facing the wall, hips to it: the far foot stays, the near foot steps out sideways on its toe,
-// knee turned out; the hips sink as the feet spread. `u` 0 to 1 (reach 88 between feet), above 1 a breath.
 const LR_WALL = 24
 const lateralReach = (u: number, prev?: Key): Key => {
   const e = Math.min(u, 1)
@@ -297,53 +255,37 @@ const lateralReach = (u: number, prev?: Key): Key => {
 }
 
 export const MOVES: Record<string, Move> = {
-  // Knees sink toward the floor on the exhale; the spine stays long, hands on the feet.
   cross_sit: { ...breathK(chain([0, 1], crossKey), (p) => crossKey(0.9, p)), ...PIN, solid: true, view: 60, tilt: 15, props: [{ t: 'box', x: -14, w: 22, h: 8 }] },
   butterfly: { ...breathK(chain(steps01(8), bfly), (p) => bfly(0.8, p)), ...PIN, solid: true, view: 60, tilt: 15 },
-  // Seen from above and behind: hips rock forward toward the knee line on the exhale, shins parallel.
   frog: frogMoves(38, [-20, -8, -11], [104, 106, 105], 46),
-  // Knees wider, hips at the knee line and the pelvis near the floor; chest down on bent arms.
   frog_master: frogMoves(47, [-7, 0, -2], [96, 94, 95], 58),
-  // Standing frog facing the wall: feet out, knees wide, hips press to the wall while the chest stays off it.
   wall_frog: { ...breathK(chain([-2, 3, 8], wallFrog), (p) => wallFrog(5, p)), ...PIN, solid: true, view: -135, tilt: 30, props: [{ t: 'wall', x: WALL }] },
-  // Front view: sumo squat, toes out, knees back over them; the hips settle forward to knee height.
   turnout_squat: { ...breathK(chain([[70, 0], [60, 3.5], [50, 7]] as const, ([h, x], p) => sumo(h, x, p)), (p) => sumo(53, 6, p)), ...PIN, solid: true, view: 80, tilt: 10 },
-  // 90/90 front-knee lift: the near knee rises off the floor, foot down, torso tall.
   ext_rot: { ...nine((u) => [-4 + 50 * u, -4]), ...PIN, solid: true, view: 60, tilt: 20 },
-  // 90/90 back-knee lift: the far knee rises, hips square.
   int_rot: { ...nine((u) => [-4, -4 + 42 * u]), ...PIN, solid: true, view: 60, tilt: 20 },
-  // Knee drives up past hip height, held, lowered with control; the torso stays tall.
   high_step: {
     ...repHold([highStep(0, 0, 0), highStep(60, -20, 10), highStep(122, 15, 22)], highStep(124, 14, 23, 179), 0.9, 2.5, 1.5),
     ...PIN, solid: true, view: 50, tilt: 10,
   },
-  // Foot onto the box, rock over it, stand up with the back foot passive; step down the same way.
   high_step_load: {
     keys: steps.map(([p]) => p), ...PIN, solid: true, view: 40, tilt: 10, props: [BOX], ms: 1000,
     beats: steps.map(([, st], i) => ({ ...st, ...[{ hold: 0.6, dur: 1 }, { hold: 0.3, dur: 0.9 }, { dur: 0.7 }, { dur: 0.7 }, { hold: 0.8 }][i] })),
   },
-  // Lean in, hands down, and lift both straight legs off the floor; hold 2 s.
   active_straddle: { ...repK(chain([[H.ankle, 150], [8.5, 148.5], [12, 147]] as const, ([h, t], p) => straddle(h, t, p)), (p) => straddle(13, 146, p), 0.7, 2, 1.2), ...PIN, solid: true, view: 60, tilt: 15 },
-  // From behind: near knee turns in and down, hips turn to the wall, near hand reaches high; 3 s hold.
   drop_knee: { ...repK(chain(steps01(8), dropKnee), (p) => dropKnee(0.96, p), 1.2, 3, 1.5), ...PIN, solid: true, view: -140, tilt: 15, props: [{ t: 'wall', x: DK_WALL }] },
-  // One leg: heel pulls into the bench and the hips lift; 3 s hold at the top.
   heel_hook: { ...repK(chain(steps01(6), heelKey), (p) => heelKey(0.97, p), 1, 3, 1.8), ...PIN, solid: true, view: 30, tilt: 15, props: [BENCH] },
-  // Toe pulls the hips up and in toward the lower bar, leg straight.
   toe_hook: {
     ...repK(chain(steps01(6), toeKey), (p) => toeKey(0.97, p), 1.2, 1, 1.8), ...PIN, solid: true, view: 35, floor: false,
     props: [{ t: 'bar', x: 0, y: -BAR }, { t: 'bar', x: HOOK[0], y: -(HOOK[1] + 9) }],
   },
-  // Back flag: weight over the far foot, near leg long behind, far hand reaches across; small balance wobble.
   flagging: {
     ...move([flagKey(0), flagKey(0.5), flagKey(1), flagKey(1, 1.5), flagKey(1, -1)], [{ hold: 0.6, dur: 0.8 }, { dur: 0.8 }, { hold: 0.2, dur: 1.5 }, { dur: 1.5 }, { hold: 0.3, dur: 1.6 }]),
     ...PIN, solid: true, view: -130, tilt: 10, props: [{ t: 'wall', x: 40 }],
   },
-  // Lift, place the toe high on the wall, hold 2 s breathing, lower.
   foot_raise: {
     ...sampled([{ u: 0, sec: 0.6 }, { u: 1, sec: 1.4 }, { u: 1.04, sec: 1.2 }, { u: 1, sec: 1.2 }, { u: 0, sec: 1.2 }], footRaise),
     ...PIN, solid: true, view: -125, tilt: 10, props: [{ t: 'wall', x: FR_WALL }],
   },
-  // Near foot steps out along the wall, hold 2 s, steps back.
   lateral_reach: {
     ...sampled([{ u: 0, sec: 0.6 }, { u: 1, sec: 1.6 }, { u: 1.04, sec: 1.2 }, { u: 1, sec: 1.2 }, { u: 0, sec: 1.2 }], lateralReach),
     ...PIN, solid: true, view: -140, tilt: 25, props: [{ t: 'wall', x: LR_WALL }],

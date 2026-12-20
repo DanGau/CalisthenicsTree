@@ -1,5 +1,4 @@
 #!/bin/sh
-# Lint and typecheck always; tests only those that import a staged file (the physics tests are slow).
 set -e
 files=$(git diff --cached --name-only --diff-filter=ACMR -- 'app/*.ts' 'app/*.json' | sed 's#^app/##')
 cd app

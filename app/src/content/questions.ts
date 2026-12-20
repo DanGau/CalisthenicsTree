@@ -1,6 +1,5 @@
 import type { Question } from '../core/types'
 
-/** Check-in questions. Options run weakest to strongest; picking one masters its `grants`. */
 export const QUESTIONS: Question[] = [
   { id: 'goals', ask: 'What do you want to chase right now?', multi: true, options: [
     { label: 'Handstand', focus: ['handstand', 'armbal'] },

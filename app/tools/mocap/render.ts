@@ -1,4 +1,3 @@
-// SVG of the raw mocap skeleton, and HTML → PNG through Playwright.
 import { readFileSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { camera, type Move } from '../../src/core/figure'
@@ -12,7 +11,6 @@ const BONES: [keyof Skel, keyof Skel][] = [
 ]
 const FAR = new Set(['fS', 'fE', 'fW', 'fH', 'fK', 'fA', 'fT'])
 
-/** Stick figure seen through a move's camera, shifted by `off` (world units; y measured down from the floor). */
 export function stick(s: Skel, cam: Pick<Move, 'view' | 'tilt'>, off: V, label = ''): { svg: string; box: number[] } {
   const p = (k: keyof Skel) => camera(cam as Move, { x: s[k][0] - off[0], y: s[k][1] - off[1], z: s[k][2] - off[2] })
   const lines = BONES.map(([a, b]) => {

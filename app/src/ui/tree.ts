@@ -11,14 +11,11 @@ const TOP = new Map<string, number>()
 for (const s of SKILLS) TOP.set(s.branch, Math.max(TOP.get(s.branch) ?? 0, s.tier))
 const OUTER = radius(Math.max(...TOP.values()) + 1.4)
 
-/** Keystones are each branch's last tier: drawn larger, like Path of Exile notables. */
 const isKeystone = (s: Skill) => s.tier === TOP.get(s.branch)
 const nodeR = (s: Skill) => (isKeystone(s) ? 22 : s.tier === 1 ? 14 : 16)
 
-/** Pan and zoom survive re-renders. */
 const view = { x: 0, y: 0, k: 0.42 }
 
-/** Highlight for a selected skill: everything it needs, and what it opens next. */
 type Focus = { needs: Set<string>; next: Set<string>; id?: string }
 
 function edge(a: Skill, b: Skill, p: Progress, f: Focus) {
@@ -29,7 +26,6 @@ function edge(a: Skill, b: Skill, p: Progress, f: Focus) {
   const base = sa === 'mastered' && sb === 'mastered' ? 'lit' : sa === 'mastered' ? 'ready' : 'dim'
   const cls = f.needs.has(a.id) && f.needs.has(b.id) ? `${base} path` : a.id === f.id && f.next.has(b.id) ? `${base} next` : base
   if (a.branch === b.branch) return `<line class="edge ${cls}" x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}"/>`
-  // Cross-branch links bow toward the centre so they read as bridges, not branch paths.
   const mx = (pa.x + pb.x) * 0.38
   const my = (pa.y + pb.y) * 0.38
   return `<path class="edge cross ${cls}" d="M${pa.x} ${pa.y}Q${mx} ${my} ${pb.x} ${pb.y}"/>`
@@ -51,7 +47,6 @@ function node(s: Skill, p: Progress, selected: string | undefined, hl: Focus) {
   </g>`
 }
 
-/** Splits a name into lines of about 11 characters so side-by-side lanes don't collide. */
 function wrap(name: string) {
   const lines: string[] = []
   for (const w of name.split(' ')) {
@@ -82,7 +77,6 @@ export function treeSvg(p: Progress, selected?: string) {
     ? { id: selected, needs: new Set(ancestry(selected, BY_ID)), next: new Set(SKILLS.filter((s) => s.requires.includes(selected)).map((s) => s.id)) }
     : { needs: new Set(), next: new Set() }
   const all = SKILLS.flatMap((s) => s.requires.map((r) => ({ a: BY_ID.get(r)!, b: s })))
-  // Highlighted edges draw last so they sit on top.
   const lifted = (e: { a: Skill; b: Skill }) => (f.needs.has(e.a.id) && f.needs.has(e.b.id)) || e.a.id === f.id
   const edges = [...all.filter((e) => !lifted(e)), ...all.filter(lifted)].map((e) => edge(e.a, e.b, p, f))
   const roots = SKILLS.filter((s) => s.tier === 1).map((s) => {
@@ -108,7 +102,6 @@ export function treeSvg(p: Progress, selected?: string) {
   </svg>`
 }
 
-/** Pointer pan, pinch and wheel zoom. Taps on nodes call `onTap`. */
 export function mountTree(svg: SVGSVGElement, onTap: (id: string) => void) {
   const world = svg.querySelector<SVGGElement>('.world')!
   const apply = () => {
@@ -173,7 +166,6 @@ export function mountTree(svg: SVGSVGElement, onTap: (id: string) => void) {
   addEventListener('resize', apply)
   apply()
   return {
-    /** Frames a skill and everything it needs in the space above the sheet. */
     focus(id: string) {
       const pts = ancestry(id, BY_ID).map((x) => POS.get(x)!)
       const xs = pts.map((q) => q.x)

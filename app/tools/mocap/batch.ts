@@ -1,10 +1,8 @@
-// Regenerate every wired mocap move from clips.json: npm run -s mocap:all [-- id...]
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-/** `video`: `clip` is a landmarks JSON (run from app/) built by `mocap video`; `args` are extra flags kept whole (credits with spaces). */
 type Entry = { clip: string; from: number; to: number; flags?: string; video?: boolean; args?: string[] }
 const here = dirname(fileURLToPath(import.meta.url))
 const all: Record<string, Entry> = JSON.parse(readFileSync(resolve(here, 'clips.json'), 'utf8'))

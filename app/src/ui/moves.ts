@@ -3,10 +3,8 @@ import { MOVES } from '../content/moves'
 import { animate, live, still } from './figure'
 import { el, esc } from './html'
 
-/** At most 8 keys, evenly spread: sampled moves have hundreds. */
 const some = <T>(xs: T[]) => (xs.length <= 8 ? xs.map((x, i) => [x, i] as const) : Array.from({ length: 8 }, (_, j) => Math.round((j * (xs.length - 1)) / 7)).map((i) => [xs[i], i] as const))
 
-/** Review page: every skill's key poses side by side, plus the live loop. Not linked from the app. */
 export function moves(root: HTMLElement, branch?: string) {
   const skills = SKILLS.filter((s) => !branch || s.branch === branch)
   const screen = el(`<div class="moves-review">

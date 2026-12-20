@@ -1,4 +1,3 @@
-// glTF/GLB skinned animation → the BVH-named joint positions `world` fits. Y up, metres.
 import { readFileSync } from 'node:fs'
 import type { V } from './bvh'
 
@@ -39,7 +38,7 @@ function accessor({ j, bin }: Glb, i: number): number[][] {
   }))
 }
 
-type M = number[] // 4x4 column-major, as glTF
+type M = number[]
 const mul = (a: M, b: M): M => Array.from({ length: 16 }, (_, i) => {
   const [c, r] = [i >> 2, i & 3]
   return a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]
@@ -68,7 +67,6 @@ function slerp(a: number[], b: number[], u: number): number[] {
 
 export const names = (g: Glb) => (g.j.animations ?? []).map((a, i) => `${i}: ${a.name ?? '?'}`)
 
-/** BVH joint name → candidate bone names: Mixamo (prefix stripped), Unreal/UAL2, Rigify DEF (UAL1). */
 const MAP: Record<string, string[]> = {
   Spine: ['Spine', 'spine_01', 'DEF-spine.001'], Neck: ['Neck', 'neck_01', 'DEF-neck'], Head: ['Head', 'head', 'DEF-head'],
   ...Object.fromEntries((['Left', 'Right'] as const).flatMap((s) => {
@@ -82,7 +80,6 @@ const MAP: Record<string, string[]> = {
   })),
 }
 
-/** Animation `anim` (index or name) sampled at `fps`: per frame, BVH-named world positions; plus rest leg and chest lengths. */
 export function sample(g: Glb, anim: string, fps: number): { P: Record<string, V>[]; dt: number; name: string } {
   const { j } = g
   const ai = /^\d+$/.test(anim) ? +anim : (j.animations ?? []).findIndex((a) => a.name === anim)
@@ -132,7 +129,6 @@ export function sample(g: Glb, anim: string, fps: number): { P: Record<string, V
     const pos = (i: number): V => [W[i][12], W[i][13], W[i][14]]
     const p: Record<string, V> = {}
     for (const [k, i] of Object.entries(bone)) p[k] = pos(i)
-    // Head bone sits at the skull base: extend along neck→head for the top.
     p.HeadEnd = [0, 1, 2].map((c) => p.Head[c] + 1.2 * (p.Head[c] - p.Neck[c])) as V
     P.push(p)
   }

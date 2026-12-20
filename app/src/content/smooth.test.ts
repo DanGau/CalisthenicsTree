@@ -3,20 +3,14 @@ import type { Body } from '../core/figure'
 import { samples, type Sample } from '../core/physics'
 import { MOVES } from './moves'
 
-// Smoothness of every move, sampled at 60 fps over two loops (the seam inside). A spike is a frame where a joint's
-// second difference (units/frame²) is both large and far above its neighbours': a pop, a branch flip, a speed jump.
 const FRAME = 1000 / 60
-/** Smallest spike: 4 units/frame² is ≈ 14 g at 60 fps (the figure a 1.75 m man). */
 const JUMP = 4
-/** A spike stands this many times above the median of the frames around it (±10, its own and next skipped). */
 const RATIO = 8
-/** Impacts are allowed: frames this close to a change of contacts or of the lowest joint (landings, strikes, rolls). */
 const IMPACT = 3
 
 const contactKey = (s: Sample) =>
   s.touch.map((c) => c.k).sort().join() + '|' + (Object.keys(s.b) as (keyof Body)[]).reduce((a, k) => (s.b[k].y > s.b[a].y ? k : a))
 
-/** Spikes: [size, joint, ms], largest first. */
 function spikes(s: Sample[]): [number, string, number][] {
   const keys = s.map(contactKey)
   const out: [number, string, number][] = []

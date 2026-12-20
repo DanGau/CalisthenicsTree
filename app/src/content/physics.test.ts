@@ -3,21 +3,16 @@ import { full, loopMs, sequence, type Move } from '../core/figure'
 import { flights, G, quad, samples, speed, spin, STEP, type Sample } from '../core/physics'
 import { MOVES } from './moves'
 
-// Physics of every move, sampled every 20 ms. Scene units: the figure is a 1.75 m man (`G` in units/ms²).
 const ALL = Object.entries(MOVES)
 const cache = new Map<Move, Sample[]>()
 const two = (m: Move) => cache.get(m) ?? (cache.set(m, samples(m, 2)), cache.get(m)!)
 
-/** Still: every tracked joint slower than this (units/ms, 8 units/s) for at least STILL ms. */
 const STILL_SPEED = 0.008
 const STILL = 200
-/** COM may sit this far outside the span of the weight-bearing contacts (a palm or a heel's width). */
 const BASE_TOL = 6
 
-/** Torque holds: feet hooked or hands gripping behind (pads, partners, benches) hold the body off its base. */
 const ANCHORED = ['nordic', 'nordic_pause', 'back_ext', 'dragon_flag', 'tuck_dragon']
 
-/** Samples in the first loop where the body has been still for STILL ms around them. */
 function still(m: Move): Sample[] {
   const s = two(m)
   const n = Math.round(loopMs(m) / STEP)
@@ -38,7 +33,6 @@ test.each(ALL.filter(([id]) => !ANCHORED.includes(id)))('%s balances when still'
   }
 }, 30000)
 
-/** Flights shorter than this are too short to fit an arc. */
 const ARC_MIN = 160
 
 test.each(ALL)('%s flies on a parabola', (id, m) => {
@@ -60,7 +54,6 @@ test.each(ALL)('%s keeps its spin in flight', (id, m) => {
   for (const f of flights(m, two(m), ARC_MIN)) {
     let turn = 0
     for (let i = 1; i < f.length; i++) { const d = torso(f[i]) - torso(f[i - 1]); turn += d - Math.round(d / 360) * 360 }
-    // Flips only: a body turning about the vertical (swipe, twists) spins out of the side-on plane.
     if (Math.abs(turn) < 90 || Math.max(...f.map((s) => Math.abs(s.turn - f[0].turn))) > 20) continue
     const L = f.slice(1).map((s, i) => spin(f[i], s)).slice(1, -1)
     const mean = L.reduce((x, y) => x + y, 0) / L.length
@@ -72,7 +65,6 @@ test.each(ALL)('%s keeps its spin in flight', (id, m) => {
 test.each(ALL)('%s keeps real timing', (id, m) => {
   for (const f of flights(m, two(m)))
     expect(f.length * STEP, `${id} flight at ${f[0].t} ms lasts too long`).toBeLessThanOrEqual(900)
-  // A hold (`holdBeats`): entry, then a sway of under 5° bounced; one way lasts ≈1.5 s or more (motion-reference §1.4).
   const n = m.keys.length
   if ((m.mode ?? 'bounce') !== 'bounce' || n < 2 || n > 3) return
   const [a, b] = [full(m.keys[n - 2]), full(m.keys[n - 1])]

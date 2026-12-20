@@ -4,7 +4,6 @@ type Raw = [id: string, name: string, tier: number, lane: number, requires: stri
 
 const split = (s: string) => s.split(' | ')
 
-/** Order is clockwise from the top of the tree. Related branches sit side by side. */
 const RAW: [Branch, Raw[]][] = [
   [{ id: 'handstand', name: 'Handstand', kind: 'movement', blurb: 'Balance upside down, then press and push from there.' }, [
     ['pike_hold', 'Pike Plank Hold', 1, 0, [], 'Hips high, arms by ears, weight shifted into the hands. The first taste of being stacked over your shoulders.', 'Push the floor away | Ears between arms | Look at your feet', 'Hold 20s | Hold 40s with feet on a step | Hold 60s, shoulders fully open'],

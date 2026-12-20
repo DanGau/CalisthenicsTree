@@ -6,12 +6,9 @@ import { body, chestPt, fHang, fSettle, grip, grip3, hold, type K3, oa, onBar, p
 const BAR = -210
 const sideRings = (keys: Pose[], ms?: number, y = BAR): Move => ({ keys, x: 'hand', y: 'hand', at: [0, y], props: [{ t: 'rings', x: 0, y }], ms })
 
-// Towels over a bar: hands close, 56 below it.
 const tHang = grip3(body(180, 180, 180, [0, 0, 0, 0], 180, 4), {}, [0, -54, 17], [0, -54, -17])
 const tSqueeze = grip3(body(180, 180, 184, [4, -2, 3, -2], 180, -2), {}, [0, -54, 17], [0, -54, -17])
 
-// Rope 20 in front of the hips. The climber rises up it; the view follows.
-// J-hook: hang, knees up, feet clamp, stand to straight legs (hands drop to the face), reach hand over hand, release.
 const ROPE = 20
 const onRope = (p: Pose, near: number, far: number, foot: number | null): Pose => {
   const s = pos(p, 'shoulder')
@@ -19,10 +16,6 @@ const onRope = (p: Pose, near: number, far: number, foot: number | null): Pose =
   return foot === null ? q : reach(q, { foot: [ROPE, foot], farFoot: [ROPE, foot] })
 }
 type Grip = 'hand' | 'farHand' | 'foot'
-/**
- * Each transition names the limb gripping the rope through it; `lift` keeps that limb fixed in the scene
- * (scene y = base - lift + limb y), and `climb` is the height gained by the time the loop returns to the first key.
- */
 const rope = (keys: Pose[], beats: NonNullable<Move['beats']>, anchor: Grip[]): Move => {
   const lift = [0]
   for (let i = 0; i < keys.length; i++) {
@@ -41,46 +34,38 @@ const climb = [
   onRope(body(180, 182, 184, [0, 0, 0, 0]), -54, -10, 72.5),
   onRope(body(180, 182, 184, [0, 0, 0, 0]), -54, -40, 72.5),
 ]
-// Legless: hand over hand, legs together in a slight pike that swings forward on each pull.
 const legless = (near: number, far: number, pike: number): Pose => {
   const p = body(178, 178, 182, [pike, pike - 8, pike, pike - 8])
   const s = pos(p, 'shoulder')
   return reach(p, { hand: [12, s[1] + near], farHand: [12, s[1] + far] })
 }
 
-// False grip: wrist over the ring, so the hand sits higher in the palm and the ring rides at the wrist.
 const fgHang = grip(body(180, 186, 182, [4, 0, 4, 0], 180, -4), [6, -50])
 const fgLoose = grip(body(180, 184, 180, [2, 0, 2, 0], 180, 3), [6, -50])
 const fgBody = body(186, 202, 190, [12, 4, 12, 4], 180, -2)
 const fgTop = grip(fgBody, chestPt(fgBody, 0.75, 16), -1, true)
 
-// Fingertip push-up: body one line, solved so hands and toes both touch the floor.
 const pu = (u: number, f: number): Pose => {
   const mk = (t: number) => body(t, t, t - 6, [t + 180, t + 180, t + 180, t + 180]).map((v, i) => (i === 1 || i === 3 ? u : i === 2 || i === 4 ? f : v)) as Pose
   const m: Move = { keys: [], x: 'hand' }
   return mk(solve(70, 140, (t) => yOf(m, mk(t), 'hand') - yOf(m, mk(t), 'toe')))
 }
 
-// One arm: hips under the hand, free arm out for balance.
 const oneArm = (legs: [number, number, number, number], sc: number, out: number): K3 => {
   const k = oa(-53.5, legs, sc)
   return { p: k.p, s: { ...k.s, farArmOut: out } }
 }
 
-// Ring L-sit: hands beside the hips, arms locked, legs level.
 const lsit = (lean: number, legs: number): Pose => {
   const p = body(180 - lean, 172 - lean, 176, [legs, legs, legs, legs], 180, -4)
   return grip(p, [3, 8], 1, true)
 }
 
-// Cross, seen 70 off the side: arms straight out to the rings, shoulders just above them. Assisted (band): arms a
-// little up.
 const crossK = (up: number, s = -3): K3 =>
   grip3(body(180, 180, 180, [0, 0, 0, 0], 180, s), { armOut: 85, farArmOut: 85 }, [0, -up, 70.5], [0, -up, -70.5])
 const XCAM = 70
 const cross = crossK(-7)
 
-// Hang wobble ≈0.5 Hz.
 const breathe: Move['beats'] = [{ hold: 0.3, dur: 1 }, { hold: 0.3 }]
 const pushup = { mode: 'cycle' as const, keys: [pu(0, 0), pu(-100, 4)], beats: [{ hold: 0.3, dur: 1.7 }, { hold: 0.15, dur: 1 }] }
 

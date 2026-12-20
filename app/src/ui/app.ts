@@ -86,7 +86,6 @@ function sheet(s: Skill) {
   </section>`
 }
 
-/** Every unmastered skill on the way to `s`, nearest the centre first, across all branches. */
 function chain(s: Skill) {
   const todo = ancestry(s.id, BY_ID).filter((id) => id !== s.id && !s.requires.includes(id)).map((id) => BY_ID.get(id)!)
     .filter((x) => !isMastered(p, x)).sort((a, b) => a.tier - b.tier)
@@ -106,7 +105,6 @@ function wireSheet(scope: HTMLElement, s: Skill, rerender: () => void) {
   })
 }
 
-/** How to move up a level, by kind of skill. */
 const RULE: Record<Kind, string> = {
   strength: 'Rest 2–3 min between sets. When the work sets feel solid two sessions running, the try becomes your work sets.',
   movement: 'Practise fresh, in short attempts. Stop when quality drops. Tick the try once it lands 3 times out of 5.',
