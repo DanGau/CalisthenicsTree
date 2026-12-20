@@ -1,6 +1,6 @@
 ---
 name: brevity
-description: Write briefly and precisely. Apply to all output (replies, code, comments, commit messages, docs) and when editing text.
+description: Write briefly and precisely. Apply to all output (replies, code, commit messages, docs) and when editing text.
 ---
 
 # Brevity
@@ -30,5 +30,5 @@ Break any rule above before you write something unclear.
 
 ## In code
 
-- Comments say what code can't: intent, constraints, non-obvious trade-offs. Never what the code says.
+- No code comments. Put intent and constraints in names, constants, types, assertions and tests; use docs only for what code can't express.
 - Names carry no filler: `users`, not `theListOfAllUsers`.
